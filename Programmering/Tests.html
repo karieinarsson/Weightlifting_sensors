@@ -1,0 +1,2110 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JumpMeter-C6 – Google Sheets & Fjärrstyrning</title>
+  <style>
+    :root {
+      --bg: #0f1318;
+      --card: #181e26;
+      --border: #2a3340;
+      --text: #f0f4f8;
+      --muted: #8b98a8;
+      --green: #00e676;
+      --blue: #2979ff;
+      --orange: #ff9100;
+      --red: #ff5252;
+    }
+
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 24px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+    }
+
+    .session-filter { position: relative; }
+    .session-filter summary {
+      list-style: none;
+      padding: 9px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #263238;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .session-filter summary::-webkit-details-marker { display: none; }
+    .session-filter-panel {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      z-index: 20;
+      display: grid;
+      gap: 12px;
+      width: min(320px, calc(100vw - 32px));
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+    .session-filter-panel label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+    .session-filter-panel select { min-width: 0; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #131820; color: #fff; font-size: 14px; }
+    .filter-group-row { display: flex; gap: 8px; }
+    .filter-group-row input { min-width: 0; flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #131820; color: #fff; }
+    .filter-status { min-height: 16px; margin: -4px 0 0; color: var(--muted); font-size: 12px; }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    h1 { margin: 0; font-size: 24px; letter-spacing: 0.5px; }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+    .dot.connected { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    /* Panel för atlet & fjärrkontroll */
+    .control-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .athlete-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .athlete-row select,
+    .athlete-row input {
+      flex: 1;
+      min-width: 220px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #131820;
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .athlete-row input { cursor: text; }
+    .athlete-row select:focus,
+    .athlete-row input:focus { outline: none; border-color: var(--blue); }
+    .group-checklist { display: flex; flex-wrap: wrap; gap: 8px 14px; max-height: 120px; overflow-y: auto; }
+    .group-checklist label { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-size: 14px; }
+    .group-checklist input { accent-color: var(--blue); }
+    .group-note { color: var(--muted); font-size: 13px; }
+    .group-assignment { flex-basis: 100%; display: grid; gap: 8px; }
+    .group-status { margin: 0; color: var(--muted); font-size: 13px; }
+    .btn-settings { padding: 10px 13px; border: 1px solid var(--border); background: #263238; color: #fff; font-size: 18px; line-height: 1; }
+    .athlete-status { margin: -4px 0 0; color: var(--muted); font-size: 13px; }
+    .athlete-settings { width: min(440px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--text); }
+    .athlete-settings::backdrop { background: rgba(0, 0, 0, 0.65); }
+    .athlete-settings-form { display: grid; gap: 14px; padding: 20px; }
+    .athlete-settings-form h2 { margin: 0; font-size: 20px; }
+    .athlete-settings-form > label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+    .athlete-settings-form > label input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #131820; color: #fff; font-size: 15px; }
+    .athlete-settings-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+
+    .remote-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .remote-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .live-pill {
+      margin-left: auto;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #131820;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .live-pill.active-green { border-color: var(--green); color: var(--green); background: rgba(0, 230, 118, 0.1); }
+    .live-pill.active-orange { border-color: var(--orange); color: var(--orange); background: rgba(255, 145, 0, 0.1); }
+    .live-pill.active-blue { border-color: #64b5f6; color: #64b5f6; background: rgba(41, 121, 255, 0.15); }
+
+    .loading { color: var(--muted); font-size: 14px; display: none; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    button:hover:not(:disabled) { opacity: 0.9; }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .btn-connect { background: var(--blue); color: #fff; }
+    .btn-disconnect { background: #37474f; color: #fff; }
+    .btn-new { background: #263238; color: #fff; border: 1px solid var(--border); }
+    .btn-save { background: var(--green); color: #0b1410; }
+    .btn-cancel { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+
+    .btn-normal { background: #1b5e20; color: #fff; padding: 10px 16px; }
+    .btn-depth { background: #0d47a1; color: #fff; padding: 10px 16px; }
+    .btn-menu { background: #37474f; color: #fff; padding: 10px 16px; }
+    .jump-type-select {
+      min-width: 220px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #131820;
+      color: #fff;
+      font-size: 14px;
+    }
+    .test-battery-panel {
+      display: grid;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .test-battery-panel[hidden] { display: none; }
+    .test-battery-heading { display: grid; gap: 3px; }
+    .test-battery-heading h2 { margin: 0; font-size: 16px; }
+    .test-battery-heading p { margin: 0; color: var(--muted); font-size: 13px; }
+    .test-battery-fields {
+      display: grid;
+      grid-template-columns: minmax(150px, 1.4fr) minmax(170px, 1.4fr) 110px auto;
+      align-items: end;
+      gap: 8px;
+    }
+    .test-battery-fields label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; }
+    .test-battery-fields input,
+    .test-battery-fields select,
+    .test-battery-saved-select {
+      min-width: 0;
+      width: 100%;
+      padding: 10px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #131820;
+      color: #fff;
+      font-size: 14px;
+    }
+    .test-battery-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .test-battery-step {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #131820;
+    }
+    .test-battery-step-index { color: var(--muted); font-size: 12px; text-align: center; }
+    .test-battery-step-name { min-width: 0; font-size: 14px; }
+    .test-battery-step-count { color: var(--muted); font-size: 12px; }
+    .test-battery-step-controls { display: flex; gap: 5px; }
+    .test-battery-step-controls button { padding: 5px 8px; background: #263238; color: #fff; }
+    .test-battery-step-controls .test-battery-remove { color: #ff8a80; }
+    .test-battery-empty { margin: 0; padding: 10px 0; color: var(--muted); font-size: 13px; }
+    .test-battery-saved-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .test-battery-saved-select { flex: 1 1 220px; }
+    .test-battery-status { min-height: 16px; margin: 0; color: var(--muted); font-size: 13px; }
+    @media (max-width: 640px) {
+      .test-battery-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .test-battery-fields label:first-child { grid-column: 1 / -1; }
+      .test-battery-fields button { grid-column: 1 / -1; }
+    }
+
+    .hero {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .hero-label { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+    .hero-value { font-size: 64px; font-weight: 800; color: var(--green); line-height: 1.1; margin: 6px 0; }
+    .hero-sub { font-size: 18px; color: var(--text); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+    .stat-title { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+    .stat-num { font-size: 24px; font-weight: 700; margin-top: 4px; }
+
+    .analysis-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+    .analysis-card h2,
+    .analysis-card h3 { margin: 0 0 6px; }
+    .analysis-card h2 { font-size: 20px; }
+    .analysis-card h3 { font-size: 16px; }
+    .analysis-description { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+    .analysis-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 14px 0; }
+    .analysis-control { display: grid; gap: 5px; }
+    .analysis-control label { color: var(--muted); font-size: 12px; }
+    .analysis-control select,
+    .analysis-control input[type="date"] {
+      min-width: 170px;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #131820;
+      color: #fff;
+      font-size: 14px;
+      color-scheme: dark;
+    }
+    .chart-wrap { overflow-x: auto; }
+    .progression-chart { display: block; width: 100%; min-width: 620px; height: auto; }
+    .chart-grid { stroke: var(--border); stroke-width: 1; }
+    .chart-axis { stroke: var(--muted); stroke-width: 1; }
+    .chart-label { fill: var(--muted); font-size: 12px; }
+    .chart-series-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+    .chart-series-point { stroke: var(--card); stroke-width: 2; }
+    .chart-tooltip {
+      position: fixed;
+      display: none;
+      z-index: 1000;
+      max-width: calc(100vw - 16px);
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #131820;
+      color: var(--text);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: 12px 18px; margin-top: 10px; }
+    .chart-legend-item { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
+    .chart-legend-swatch { width: 10px; height: 10px; border-radius: 50%; }
+
+    .table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { background: #131820; color: var(--muted); font-size: 12px; text-transform: uppercase; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    td { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 15px; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    .tag { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; }
+    .tag-normal { background: rgba(0, 230, 118, 0.15); color: var(--green); }
+    .tag-depth { background: rgba(41, 121, 255, 0.2); color: #64b5f6; }
+    .tag-editable { cursor: pointer; }
+    .tag-editable:hover { filter: brightness(1.2); }
+    .type-editor { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .type-editor select { max-width: 180px; padding: 5px; border-radius: 6px; border: 1px solid var(--border); background: #131820; color: #fff; }
+    .btn-delete { background: #b71c1c; color: #fff; padding: 8px 10px; }
+    .empty { text-align: center; padding: 36px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>JumpMeter-C6</h1>
+        <div class="status-badge">
+          <span class="dot" id="statusDot"></span>
+          <span id="statusText">Ej ansluten</span>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn-connect" id="btnConnect" onclick="anslutBLE()">Anslut Bluetooth</button>
+        <button class="btn-disconnect" id="btnDisconnect" onclick="kopplaNedBLE()" style="display:none;">Koppla ned</button>
+        <details class="session-filter">
+          <summary>Filter</summary>
+          <div class="session-filter-panel">
+            <label for="groupFilter">Grupp
+              <select id="groupFilter" onchange="filtereraAtleter()">
+                <option value="__ALL_GROUPS__">Alla grupper</option>
+                <option value="__NO_GROUP__">Utan grupp</option>
+              </select>
+            </label>
+            <label for="measurementMode">Mätare
+              <select id="measurementMode">
+                <option value="jump">Hopp</option>
+                <option value="vbt">VBT</option>
+                <option value="both">Hopp + VBT</option>
+              </select>
+            </label>
+            <label for="newGroupInput">Skapa grupp</label>
+            <div class="filter-group-row">
+              <input type="text" id="newGroupInput" placeholder="Gruppnamn..." onkeydown="if(event.key === 'Enter') skapaNyGrupp()">
+              <button class="btn-new" type="button" onclick="skapaNyGrupp()">Skapa</button>
+            </div>
+            <p class="filter-status" id="groupCreateStatus" role="status"></p>
+            <button class="btn-new" type="button" onclick="oppnaValdMatarsida()">Öppna mätare</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <div class="control-panel">
+      <!-- Rad 1: Välj atlet -->
+      <div class="athlete-row">
+        <select id="atletSelect" onchange="bytAtlet()">
+          <option value="">-- Välj atlet i listan --</option>
+          <option value="__NEW__">+ Lägg till ny atlet...</option>
+        </select>
+        <button class="btn-new" onclick="visaNyAtletFalt()">+ Ny atlet</button>
+        <button class="btn-settings" id="athleteSettingsButton" type="button" onclick="visaAtletInstallningar()" aria-label="Atletinställningar" title="Atletinställningar" disabled>⚙</button>
+        <span class="loading" id="laddarText">Synkar med Google Sheets...</span>
+        <span class="loading" id="historikForladdningStatus" role="status"></span>
+      </div>
+      <p class="athlete-status" id="athleteStatus" role="status"></p>
+
+      <div class="athlete-row" id="nyAtletBox" style="display: none;">
+        <input type="text" id="nyAtletInput" placeholder="Skriv in atletens namn..." onkeydown="if(event.key === 'Enter') bekraftaNyAtlet()">
+        <div class="group-assignment">
+          <label>Grupper (valfritt)</label>
+          <div class="group-checklist" id="nyAtletGrupper" role="group" aria-label="Välj grupper för ny atlet"></div>
+        </div>
+        <button class="btn-save" onclick="bekraftaNyAtlet()">Spara & välj</button>
+        <button class="btn-cancel" onclick="doljNyAtletFalt()">Avbryt</button>
+      </div>
+
+      <!-- Rad 2: Fjärrstyr hoppmätaren från datorn -->
+      <div class="remote-row">
+        <label class="remote-label" for="hopptypSelect">Hopptyp:</label>
+        <select class="jump-type-select" id="hopptypSelect" onchange="hanteraValdHopptyp()">
+          <option value="normal">Normal jump</option>
+          <option value="left_normal">Single Leg Jump (left)</option>
+          <option value="right_normal">Single Leg Jump (right)</option>
+          <option value="depth">Depth jump</option>
+          <option value="left_depth">Single Leg Depth Jump (left)</option>
+          <option value="right_depth">Single Leg Depth Jump (right)</option>
+          <option value="cmj">Counter movement jump</option>
+          <option value="squat">Squat jump</option>
+          <option value="testBattery">Testbatteri</option>
+        </select>
+        <button class="btn-normal" id="btnCmdStart" onclick="startaValtHoppFranDator()" disabled>Starta valt hopp</button>
+        <button class="btn-menu" id="btnCmdMenu" onclick="hanteraMenyFranDator()" disabled>Avbryt / Meny</button>
+        <span class="live-pill" id="liveStatePill">Mätare: Frånkopplad</span>
+      </div>
+
+      <section class="test-battery-panel" id="testBatteryPanel" aria-labelledby="testBatteryHeading" hidden>
+          <div class="test-battery-heading">
+            <h2 id="testBatteryHeading">Testbatteri</h2>
+            <p>Bygg en hopplista i ordning och ange antal repetitioner per steg.</p>
+          </div>
+          <div class="test-battery-fields">
+            <label for="testBatteryName">Namn
+              <input id="testBatteryName" type="text" maxlength="80" placeholder="Exempel: Hopptest" oninput="uppdateraTestbatteriKontroller()">
+            </label>
+            <label for="testBatteryType">Hopptyp
+              <select id="testBatteryType"></select>
+            </label>
+            <label for="testBatteryRepetitions">Repetitioner
+              <input id="testBatteryRepetitions" type="number" min="1" max="100" value="1">
+            </label>
+            <button class="btn-new" id="addTestBatteryStep" type="button" onclick="laggTillTestbatteriSteg()">Lägg till steg</button>
+          </div>
+          <ol class="test-battery-list" id="testBatterySequence" aria-label="Testbatteriets sekvens"></ol>
+          <div class="test-battery-saved-controls">
+            <select class="test-battery-saved-select" id="savedTestBattery" onchange="laddaValtTestbatteri()">
+              <option value="">-- Välj sparat testbatteri --</option>
+            </select>
+            <button class="btn-new" id="newTestBattery" type="button" onclick="nyttTestbatteri()">Nytt</button>
+            <button class="btn-save" id="saveTestBattery" type="button" onclick="sparaTestbatteri()">Spara</button>
+            <button class="btn-cancel" id="deleteTestBattery" type="button" onclick="raderaTestbatteri()">Ta bort</button>
+            <button class="btn-cancel" id="stopTestBattery" type="button" onclick="avbrytTestbatteri()" style="display:none;">Avbryt test</button>
+          </div>
+          <p class="test-battery-status" id="testBatteryStatus" role="status">Hämtar sparade testbatterier...</p>
+      </section>
+    </div>
+
+    <dialog class="athlete-settings" id="athleteSettingsDialog">
+      <form class="athlete-settings-form" onsubmit="event.preventDefault(); sparaAtletInstallningar()">
+        <h2>Atletinställningar</h2>
+        <label for="atletNamnInput">Namn
+          <input type="text" id="atletNamnInput" maxlength="80" required>
+        </label>
+        <div>
+          <label>Grupper</label>
+          <div class="group-checklist" id="valdAtletGrupper" role="group" aria-label="Grupper för vald atlet"></div>
+        </div>
+        <p class="group-status" id="groupStatus" role="status"></p>
+        <div class="athlete-settings-actions">
+          <button class="btn-save" id="sparaAtletInstallningarKnapp" type="submit" disabled>Spara ändringar</button>
+          <button class="btn-cancel" type="button" onclick="document.getElementById('athleteSettingsDialog').close()">Avbryt</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="hero">
+      <div class="hero-label">Senaste hopp</div>
+      <div class="hero-value" id="heroHeight">-- cm</div>
+      <div class="hero-sub" id="heroDetails">Välj atlet, anslut Bluetooth och välj hopptyp</div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-title">Antal hopp</div>
+        <div class="stat-num" id="statCount">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-title">Högsta hopp</div>
+        <div class="stat-num" id="statMax">-- cm</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-title">Snitthöjd</div>
+        <div class="stat-num" id="statAvg">-- cm</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-title">Bästa RSI</div>
+        <div class="stat-num" id="statRsi">--</div>
+      </div>
+    </div>
+
+    <section class="analysis-card" aria-labelledby="analysisTitle">
+      <h2 id="analysisTitle">Progression över tid</h2>
+      <p class="analysis-description">Följ hopphöjden för alla hoppvarianter. Diagrammet visar dagsmedelvärden.</p>
+
+      <div class="analysis-controls">
+        <div class="analysis-control">
+          <label for="analysisDateFrom">Från datum</label>
+          <input id="analysisDateFrom" type="date" onchange="uppdateraAnalys()">
+        </div>
+        <div class="analysis-control">
+          <label for="analysisDateTo">Till datum</label>
+          <input id="analysisDateTo" type="date" onchange="uppdateraAnalys()">
+        </div>
+        <button type="button" class="btn-cancel" onclick="rensaTidsfilter()">Visa hela perioden</button>
+      </div>
+      <p class="analysis-description" id="progressionDescription">Varje punkt visar dagens medelhöjd för respektive hopptyp.</p>
+      <div class="chart-wrap">
+        <svg id="progressionChart" class="progression-chart" viewBox="0 0 760 320" role="img" aria-label="Progression över tid"></svg>
+      </div>
+      <div class="chart-legend" id="progressionLegend" aria-label="Hopptyper"></div>
+    </section>
+    <div id="chartTooltip" class="chart-tooltip" role="tooltip" aria-hidden="true"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Datum</th>
+            <th>Tid</th>
+            <th>Läge</th>
+            <th>Höjd (cm)</th>
+            <th>Lufttid (s)</th>
+            <th>Kontakttid (ms)</th>
+            <th>RSI</th>
+            <th>Åtgärd</th>
+          </tr>
+        </thead>
+        <tbody id="jumpTableBody">
+          <tr id="emptyRow"><td colspan="9" class="empty">Välj en atlet i listan för att se historik.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // KLISTRA IN DIN GOOGLE APPS SCRIPT URL HÄR NEDAN:
+    // =========================================================================
+    const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbxFqNFCeXV44W_TMb8kInrYS8GbEFXmUOCcsAiTJMyeGYmaaSVWb2Z41L9IkbhJOAd5/exec";
+
+    const SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+    const RX_CHAR_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+    const TX_CHAR_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+
+    const HOPPTYPER = {
+      normal: { namn: 'Normal Jump', kommando: 'CMD:NORMAL', kod: 'N', grupp: 'flight' },
+      left_normal: { namn: 'Single Leg Jump (left)', kommando: 'CMD:NORMAL', kod: 'L', grupp: 'flight' },
+      right_normal: { namn: 'Single Leg Jump (right)', kommando: 'CMD:NORMAL', kod: 'R', grupp: 'flight' },
+      depth: { namn: 'Depth Jump', kommando: 'CMD:DEPTH', kod: 'D', grupp: 'depth' },
+      left_depth: { namn: 'Single Leg Depth Jump (left)', kommando: 'CMD:DEPTH', kod: 'X', grupp: 'depth' },
+      right_depth: { namn: 'Single Leg Depth Jump (right)', kommando: 'CMD:DEPTH', kod: 'Y', grupp: 'depth' },
+      cmj: { namn: 'Counter movement jump', kommando: 'CMD:NORMAL', kod: 'C', grupp: 'flight' },
+      squat: { namn: 'Squat jump', kommando: 'CMD:NORMAL', kod: 'S', grupp: 'flight' }
+    };
+
+    const ANALYSMATT = { namn: 'Hopphöjd', enhet: 'cm', decimaler: 1, hamta: hopp => hopp.hojd };
+
+    const ANALYSFARGER = {
+      normal: '#00e676',
+      left_normal: '#26c6da',
+      right_normal: '#ab47bc',
+      depth: '#64b5f6',
+      left_depth: '#42a5f5',
+      right_depth: '#7986cb',
+      cmj: '#ffb74d',
+      squat: '#ce93d8'
+    };
+
+    let bleDevice = null;
+    let rxCharacteristic = null;
+    let rxBuffer = '';
+    let bleAutoConnectEnabled = true;
+    let bleConnecting = false;
+    let bleReconnectTimer = null;
+    const bleDevicesWithDisconnectHandler = new WeakSet();
+    let hoppLista = [];
+    let senastValdAtlet = "";
+    let atletRegister = [];
+    let gruppNamn = [];
+    const hoppHistorikCache = new Map();
+    let hoppHistorikForladdning = null;
+    let atletByteId = 0;
+    let sparadeTestbatterier = [];
+    let testbatteriSekvens = [];
+    let redigeratTestbatteriId = '';
+    let aktivtTestbatteri = null;
+    let hoppSparKo = Promise.resolve();
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') aterupptaAutoAnslutningBLE();
+    });
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) aterupptaAutoAnslutningBLE();
+    });
+    window.addEventListener('focus', aterupptaAutoAnslutningBLE);
+    window.addEventListener('online', aterupptaAutoAnslutningBLE);
+
+    window.onload = async () => {
+      startaAutoAnslutningBLE();
+      fyllTestbatteriHopptyper();
+      if (GOOGLE_SHEET_URL === "KLISTRA_IN_DIN_LÄNK_HÄR") {
+        alert("Glöm inte att lägga in din Google Sheets-länk i HTML-koden!");
+        return;
+      }
+      document.getElementById("measurementMode").value = aktuelltMatarlage();
+      try {
+        visaLaddning("Hämtar atletlista...");
+        await hamtaAtletRegister();
+        await hamtaTestbatterier();
+        startaHopphistorikForladdning();
+      } catch (e) {
+        console.error("Kunde inte ladda atleter", e);
+        alert(`Kunde inte ladda atletregistret: ${e.message}`);
+      } finally {
+        doljLaddning();
+      }
+    };
+
+    async function hamtaAtletRegister(valdAtlet = null) {
+      const response = await fetch(GOOGLE_SHEET_URL + "?action=getAthleteRoster");
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const register = await response.json();
+      if (!Array.isArray(register.athletes) || !Array.isArray(register.groups)) {
+        throw new Error("Ogiltigt svar från atletregistret");
+      }
+      atletRegister = register.athletes;
+      gruppNamn = register.groups;
+      uppdateraGruppFilter();
+      fyllAtletLista(valdAtlet);
+      visaGruppCheckboxar("nyAtletGrupper");
+      visaValdaAtletGrupper();
+    }
+
+    function fyllTestbatteriHopptyper() {
+      const select = document.getElementById('testBatteryType');
+      select.replaceChildren(...Object.entries(HOPPTYPER).map(([key, typ]) => new Option(typ.namn, key)));
+      visaTestbatteriSekvens();
+    }
+
+    async function hamtaTestbatterier(valtId = '') {
+      const status = document.getElementById('testBatteryStatus');
+      status.textContent = 'Hämtar sparade testbatterier...';
+      try {
+        const result = await apiBegaran({action: 'getTestBatteries'});
+        if (!Array.isArray(result.batteries)) throw new Error('Ogiltigt svar från testbatterierna');
+        sparadeTestbatterier = result.batteries;
+        const select = document.getElementById('savedTestBattery');
+        select.replaceChildren(new Option('-- Välj sparat testbatteri --', ''));
+        sparadeTestbatterier.forEach(battery => {
+          select.add(new Option(battery.name, battery.id));
+        });
+        const selectedId = valtId || redigeratTestbatteriId;
+        select.value = sparadeTestbatterier.some(item => item.id === selectedId) ? selectedId : '';
+        if (select.value) {
+          laddaValtTestbatteri();
+        } else if (sparadeTestbatterier.length === 0) {
+          status.textContent = 'Inga sparade testbatterier ännu.';
+        } else {
+          status.textContent = 'Välj ett sparat testbatteri eller skapa ett nytt.';
+        }
+      } catch (error) {
+        console.error('Kunde inte hämta testbatterier:', error);
+        const message = error.message === 'Invalid action'
+          ? 'Uppdatera och publicera Apps Script-versionen för att aktivera testbatterier.'
+          : error.message;
+        status.textContent = `Kunde inte hämta testbatterier: ${message}`;
+      }
+      uppdateraTestbatteriKontroller();
+    }
+
+    function nyttTestbatteri() {
+      redigeratTestbatteriId = '';
+      testbatteriSekvens = [];
+      document.getElementById('testBatteryName').value = '';
+      document.getElementById('savedTestBattery').value = '';
+      visaTestbatteriSekvens();
+      document.getElementById('testBatteryStatus').textContent = 'Nytt testbatteri. Lägg till steg och spara.';
+      uppdateraTestbatteriKontroller();
+    }
+
+    function laddaValtTestbatteri() {
+      const id = document.getElementById('savedTestBattery').value;
+      const battery = sparadeTestbatterier.find(item => item.id === id);
+      if (!battery) {
+        redigeratTestbatteriId = '';
+        testbatteriSekvens = [];
+        document.getElementById('testBatteryName').value = '';
+        visaTestbatteriSekvens();
+        document.getElementById('testBatteryStatus').textContent = 'Nytt testbatteri. Lägg till steg och spara.';
+        uppdateraTestbatteriKontroller();
+        return;
+      }
+      redigeratTestbatteriId = battery.id;
+      document.getElementById('testBatteryName').value = battery.name;
+      testbatteriSekvens = battery.sequence.map(step => ({type: step.type, repetitions: step.repetitions}));
+      visaTestbatteriSekvens();
+      document.getElementById('testBatteryStatus').textContent = `Laddade "${battery.name}".`;
+      uppdateraTestbatteriKontroller();
+    }
+
+    function laggTillTestbatteriSteg() {
+      const type = document.getElementById('testBatteryType').value;
+      const repetitions = Number(document.getElementById('testBatteryRepetitions').value);
+      const status = document.getElementById('testBatteryStatus');
+      if (testbatteriSekvens.length >= 20) {
+        status.textContent = 'Ett testbatteri kan innehålla högst 20 steg.';
+        return;
+      }
+      if (!HOPPTYPER[type] || !Number.isInteger(repetitions) || repetitions < 1 || repetitions > 100) {
+        status.textContent = 'Ange en giltig hopptyp och 1–100 repetitioner.';
+        return;
+      }
+      testbatteriSekvens.push({type, repetitions});
+      visaTestbatteriSekvens();
+      status.textContent = '';
+      uppdateraTestbatteriKontroller();
+    }
+
+    function flyttaTestbatteriSteg(index, riktning) {
+      const nyIndex = index + riktning;
+      if (nyIndex < 0 || nyIndex >= testbatteriSekvens.length) return;
+      [testbatteriSekvens[index], testbatteriSekvens[nyIndex]] =
+        [testbatteriSekvens[nyIndex], testbatteriSekvens[index]];
+      visaTestbatteriSekvens();
+    }
+
+    function taBortTestbatteriSteg(index) {
+      testbatteriSekvens.splice(index, 1);
+      visaTestbatteriSekvens();
+      uppdateraTestbatteriKontroller();
+    }
+
+    function skapaTestbatteriKnapp(text, label, onClick, className = '') {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = text;
+      button.setAttribute('aria-label', label);
+      button.title = label;
+      if (className) button.className = className;
+      button.addEventListener('click', onClick);
+      return button;
+    }
+
+    function visaTestbatteriSekvens() {
+      const list = document.getElementById('testBatterySequence');
+      list.replaceChildren();
+      if (testbatteriSekvens.length === 0) {
+        const empty = document.createElement('li');
+        empty.className = 'test-battery-empty';
+        empty.textContent = 'Inga steg tillagda.';
+        list.appendChild(empty);
+        return;
+      }
+
+      testbatteriSekvens.forEach((step, index) => {
+        const item = document.createElement('li');
+        item.className = 'test-battery-step';
+
+        const number = document.createElement('span');
+        number.className = 'test-battery-step-index';
+        number.textContent = String(index + 1);
+
+        const description = document.createElement('span');
+        description.className = 'test-battery-step-name';
+        description.textContent = `${HOPPTYPER[step.type].namn} · ${step.repetitions} hopp`;
+
+        const controls = document.createElement('span');
+        controls.className = 'test-battery-step-controls';
+        const up = skapaTestbatteriKnapp('↑', 'Flytta upp', () => flyttaTestbatteriSteg(index, -1));
+        const down = skapaTestbatteriKnapp('↓', 'Flytta ner', () => flyttaTestbatteriSteg(index, 1));
+        const remove = skapaTestbatteriKnapp('Ta bort', `Ta bort steg ${index + 1}`, () => taBortTestbatteriSteg(index), 'test-battery-remove');
+        up.disabled = index === 0;
+        down.disabled = index === testbatteriSekvens.length - 1;
+        controls.append(up, down, remove);
+        item.append(number, description, controls);
+        list.appendChild(item);
+      });
+    }
+
+    async function sparaTestbatteri() {
+      const name = document.getElementById('testBatteryName').value.trim();
+      const status = document.getElementById('testBatteryStatus');
+      if (!name || testbatteriSekvens.length === 0) {
+        status.textContent = 'Ange ett namn och lägg till minst ett steg.';
+        return;
+      }
+      status.textContent = 'Sparar testbatteri...';
+      try {
+        const result = await apiBegaran({
+          action: 'saveTestBattery',
+          id: redigeratTestbatteriId,
+          name,
+          sequence: JSON.stringify(testbatteriSekvens)
+        });
+        if (!result.battery || !result.battery.id) throw new Error('Ogiltigt svar när testbatteriet sparades');
+        redigeratTestbatteriId = result.battery.id;
+        await hamtaTestbatterier(redigeratTestbatteriId);
+        status.textContent = `Sparade "${result.battery.name}".`;
+      } catch (error) {
+        console.error('Kunde inte spara testbatteriet:', error);
+        status.textContent = `Kunde inte spara testbatteriet: ${error.message}`;
+      }
+      uppdateraTestbatteriKontroller();
+    }
+
+    async function raderaTestbatteri() {
+      if (!redigeratTestbatteriId) return;
+      const battery = sparadeTestbatterier.find(item => item.id === redigeratTestbatteriId);
+      if (!battery || !confirm(`Ta bort testbatteriet "${battery.name}"?`)) return;
+      try {
+        await apiBegaran({action: 'deleteTestBattery', id: battery.id});
+        nyttTestbatteri();
+        await hamtaTestbatterier();
+        document.getElementById('testBatteryStatus').textContent = `Tog bort "${battery.name}".`;
+      } catch (error) {
+        console.error('Kunde inte ta bort testbatteriet:', error);
+        document.getElementById('testBatteryStatus').textContent = `Kunde inte ta bort testbatteriet: ${error.message}`;
+      }
+    }
+
+    function uppdateraTestbatteriKontroller() {
+      const aktivt = Boolean(aktivtTestbatteri);
+      const testbatteriValt = document.getElementById('hopptypSelect').value === 'testBattery';
+      const harAtlet = Boolean(document.getElementById('atletSelect').value &&
+        document.getElementById('atletSelect').value !== '__NEW__');
+      const harTestbatteri = Boolean(document.getElementById('testBatteryName').value.trim() &&
+        testbatteriSekvens.length > 0);
+      document.getElementById('testBatteryName').disabled = aktivt;
+      document.getElementById('testBatteryType').disabled = aktivt;
+      document.getElementById('testBatteryRepetitions').disabled = aktivt;
+      document.getElementById('addTestBatteryStep').disabled = aktivt;
+      document.getElementById('savedTestBattery').disabled = aktivt;
+      document.getElementById('newTestBattery').disabled = aktivt;
+      document.getElementById('saveTestBattery').disabled = aktivt;
+      document.getElementById('deleteTestBattery').disabled = aktivt || !redigeratTestbatteriId;
+      document.getElementById('stopTestBattery').style.display = aktivt ? 'inline-block' : 'none';
+      document.getElementById('hopptypSelect').disabled = aktivt;
+      document.getElementById('atletSelect').disabled = aktivt;
+      const startKnapp = document.getElementById('btnCmdStart');
+      startKnapp.textContent = testbatteriValt ? 'Starta testbatteri' : 'Starta valt hopp';
+      startKnapp.disabled = aktivt || !rxCharacteristic || (testbatteriValt && (!harAtlet || !harTestbatteri));
+      document.getElementById('btnCmdMenu').disabled = !rxCharacteristic;
+      document.querySelectorAll('#testBatterySequence button').forEach(button => {
+        button.disabled = aktivt;
+      });
+    }
+
+    function hanteraValdHopptyp() {
+      const testbatteriValt = document.getElementById('hopptypSelect').value === 'testBattery';
+      document.getElementById('testBatteryPanel').hidden = !testbatteriValt;
+      uppdateraTestbatteriKontroller();
+    }
+
+    async function startaTestbatteri() {
+      const athlete = document.getElementById('atletSelect').value;
+      const name = document.getElementById('testBatteryName').value.trim();
+      const status = document.getElementById('testBatteryStatus');
+      if (!rxCharacteristic) {
+        status.textContent = 'Anslut Bluetooth innan du startar ett testbatteri.';
+        return;
+      }
+      if (!athlete || athlete === '__NEW__') {
+        status.textContent = 'Välj en atlet innan du startar ett testbatteri.';
+        return;
+      }
+      if (!name || testbatteriSekvens.length === 0) {
+        status.textContent = 'Ange ett namn och lägg till minst ett steg.';
+        return;
+      }
+
+      const steg = testbatteriSekvens.flatMap(item => Array(item.repetitions).fill(item.type));
+      aktivtTestbatteri = {name, steg, index: 0};
+      uppdateraTestbatteriKontroller();
+      await startaAktuelltTestbatteriSteg();
+    }
+
+    async function startaAktuelltTestbatteriSteg() {
+      const test = aktivtTestbatteri;
+      if (!test) return false;
+      const typeKey = test.steg[test.index];
+      const hopptyp = HOPPTYPER[typeKey];
+      test.currentType = typeKey;
+      const skickat = await skickaKommando(`${hopptyp.kommando}:${hopptyp.kod}`);
+      if (aktivtTestbatteri !== test) return false;
+      if (!skickat) {
+        aktivtTestbatteri = null;
+        uppdateraTestbatteriKontroller();
+        document.getElementById('testBatteryStatus').textContent =
+          'Kunde inte starta testet. Kontrollera Bluetooth-anslutningen.';
+        return false;
+      }
+      document.getElementById('testBatteryStatus').textContent =
+        `Pågår: ${test.name} · hopp ${test.index + 1} av ${test.steg.length} (${hopptyp.namn})`;
+      return true;
+    }
+
+    async function hanteraSparatTestbatteriHopp(test) {
+      if (aktivtTestbatteri !== test) return;
+      test.index += 1;
+      if (test.index >= test.steg.length) {
+        aktivtTestbatteri = null;
+        uppdateraTestbatteriKontroller();
+        document.getElementById('testBatteryStatus').textContent = `Testbatteri "${test.name}" klart.`;
+        return;
+      }
+      await startaAktuelltTestbatteriSteg();
+    }
+
+    async function avbrytTestbatteri() {
+      if (!aktivtTestbatteri) return;
+      const name = aktivtTestbatteri.name;
+      aktivtTestbatteri = null;
+      uppdateraTestbatteriKontroller();
+      const stoppat = await skickaKommando('CMD:MENU');
+      document.getElementById('testBatteryStatus').textContent = stoppat
+        ? `Testbatteri "${name}" avbrutet.`
+        : 'Testbatteriet avbröts, men mätaren kunde inte nås.';
+    }
+
+    function hanteraMenyFranDator() {
+      if (aktivtTestbatteri) {
+        avbrytTestbatteri();
+      } else {
+        skickaKommando('CMD:MENU');
+      }
+    }
+
+    function startaHopphistorikForladdning() {
+      if (hoppHistorikForladdning) return;
+      const status = document.getElementById("historikForladdningStatus");
+      status.textContent = "Förladdar hopphistorik...";
+      status.style.display = "inline";
+      hoppHistorikForladdning = (async () => {
+        try {
+          const response = await fetch(`${GOOGLE_SHEET_URL}?action=getAllJumpHistory`);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const allHistory = await response.json();
+          if (!Array.isArray(allHistory)) throw new Error("Ogiltigt svar från hopphistoriken");
+          allHistory.forEach(({athlete, history}) => {
+            if (typeof athlete === "string" && Array.isArray(history)) {
+              hoppHistorikCache.set(athlete, history);
+            }
+          });
+          atletRegister.forEach(atlet => {
+            if (!hoppHistorikCache.has(atlet.name)) hoppHistorikCache.set(atlet.name, []);
+          });
+          status.textContent = "";
+          status.style.display = "none";
+        } catch (error) {
+          console.error("Kunde inte förladda hopphistorik:", error);
+          status.textContent = "Förladdning misslyckades; hämtar historik vid behov.";
+          status.style.display = "inline";
+        }
+      })();
+    }
+
+    async function hamtaHopphistorik(atlet) {
+      if (hoppHistorikCache.has(atlet)) return hoppHistorikCache.get(atlet);
+      if (hoppHistorikForladdning) await hoppHistorikForladdning;
+      if (hoppHistorikCache.has(atlet)) return hoppHistorikCache.get(atlet);
+
+      const response = await fetch(`${GOOGLE_SHEET_URL}?action=getHistory&athlete=${encodeURIComponent(atlet)}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const history = await response.json();
+      if (!Array.isArray(history)) throw new Error("Ogiltigt svar från hopphistoriken");
+      hoppHistorikCache.set(atlet, history);
+      return history;
+    }
+
+    function sparaHopplistaICache() {
+      const atlet = document.getElementById("atletSelect").value;
+      if (!atlet || atlet === "__NEW__") return;
+      hoppHistorikCache.set(atlet, hoppLista.map(hopp => ({
+        id: hopp.id,
+        datum: hopp.datum,
+        tid: hopp.tid,
+        atlet: hopp.atlet || atlet,
+        lage: hopp.lage,
+        hojd: hopp.hojd,
+        lufttid: hopp.lufttid ?? "",
+        lufttidKalla: hopp.lufttidKalla || "",
+        kontakttid: hopp.kontakttid ?? "",
+        rsi: hopp.rsi ?? ""
+      })));
+    }
+
+    function uppdateraHopphistorikICache(hopp) {
+      const atlet = hopp.atlet || document.getElementById("atletSelect").value;
+      if (!atlet || !hopp.id) return;
+      const sparatHopp = {
+        id: hopp.id,
+        datum: hopp.datum,
+        tid: hopp.tid,
+        atlet,
+        lage: hopp.lage,
+        hojd: hopp.hojd,
+        lufttid: hopp.lufttid ?? "",
+        lufttidKalla: hopp.lufttidKalla || "",
+        kontakttid: hopp.kontakttid ?? "",
+        rsi: hopp.rsi ?? ""
+      };
+      const uppdateraCache = () => {
+        const historik = hoppHistorikCache.get(atlet);
+        if (!historik) return;
+        const index = historik.findIndex(item => item.id === hopp.id);
+        if (index < 0) historik.push(sparatHopp);
+        else historik[index] = sparatHopp;
+      };
+      if (hoppHistorikCache.has(atlet)) uppdateraCache();
+      else if (hoppHistorikForladdning) hoppHistorikForladdning.then(uppdateraCache);
+    }
+
+    function uppdateraGruppFilter() {
+      const filter = document.getElementById("groupFilter");
+      const requestedGroup = new URLSearchParams(window.location.search).get("group");
+      const tidigareVal = filter.dataset.initialized === "true"
+        ? filter.value
+        : requestedGroup || filter.value || "__ALL_GROUPS__";
+      filter.replaceChildren(
+        new Option("Alla grupper", "__ALL_GROUPS__"),
+        new Option("Utan grupp", "__NO_GROUP__")
+      );
+      gruppNamn.forEach(grupp => filter.add(new Option(grupp, `group:${grupp}`)));
+      filter.value = [...filter.options].some(option => option.value === tidigareVal)
+        ? tidigareVal
+        : "__ALL_GROUPS__";
+      filter.dataset.initialized = "true";
+    }
+
+    function aktuelltMatarlage() {
+      const filnamn = decodeURIComponent(window.location.pathname.split("/").pop()).toLocaleLowerCase("sv");
+      if (filnamn === "vbt.html") return "vbt";
+      if (filnamn === "båda mätarna.html") return "both";
+      return "jump";
+    }
+
+    function meterSida(lage) {
+      return {
+        jump: "Hemsida.html",
+        vbt: "VBT.html",
+        both: "Båda mätarna.html"
+      }[lage] || "Hemsida.html";
+    }
+
+    function meterUrl(lage) {
+      const url = new URL(meterSida(lage), window.location.href);
+      url.searchParams.set("group", document.getElementById("groupFilter").value || "__ALL_GROUPS__");
+      return url.href;
+    }
+
+    function oppnaValdMatarsida() {
+      const lage = document.getElementById("measurementMode").value;
+      const url = meterUrl(lage);
+      if (lage === aktuelltMatarlage()) {
+        window.history.replaceState(null, "", url);
+        document.querySelector(".session-filter").open = false;
+        return;
+      }
+      window.location.href = url;
+    }
+
+    function fyllAtletLista(valdAtlet = null) {
+      const select = document.getElementById("atletSelect");
+      const tidigareAtlet = valdAtlet === null ? select.value : valdAtlet;
+      const gruppFilter = document.getElementById("groupFilter").value;
+      const synligaAtleter = atletRegister.filter(atlet => {
+        if (gruppFilter === "__ALL_GROUPS__") return true;
+        if (gruppFilter === "__NO_GROUP__") return atlet.groups.length === 0;
+        const grupp = gruppFilter.slice("group:".length);
+        return atlet.groups.some(atletGrupp => atletGrupp.toLocaleLowerCase("sv") === grupp.toLocaleLowerCase("sv"));
+      });
+
+      select.replaceChildren(
+        new Option("-- Välj atlet i listan --", ""),
+        new Option("+ Lägg till ny atlet...", "__NEW__")
+      );
+      synligaAtleter.forEach(atlet => select.add(new Option(atlet.name, atlet.name)));
+      select.value = [...select.options].some(option => option.value === tidigareAtlet)
+        ? tidigareAtlet
+        : "";
+    }
+
+    function filtereraAtleter() {
+      const tidigareAtlet = document.getElementById("atletSelect").value;
+      fyllAtletLista();
+      if (document.getElementById("atletSelect").value !== tidigareAtlet) bytAtlet();
+    }
+
+    function visaGruppCheckboxar(elementId, valdaGrupper = []) {
+      const container = document.getElementById(elementId);
+      container.replaceChildren();
+      if (gruppNamn.length === 0) {
+        const note = document.createElement("span");
+        note.className = "group-note";
+        note.textContent = "Skapa en grupp först för att kunna gruppera atleter.";
+        container.appendChild(note);
+        return;
+      }
+      gruppNamn.forEach((grupp, index) => {
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.value = grupp;
+        checkbox.checked = valdaGrupper.some(val =>
+          val.toLocaleLowerCase("sv") === grupp.toLocaleLowerCase("sv")
+        );
+        checkbox.id = `${elementId}-${index}`;
+        label.htmlFor = checkbox.id;
+        label.append(checkbox, document.createTextNode(grupp));
+        container.appendChild(label);
+      });
+    }
+
+    function valdaGruppNamn(elementId) {
+      return [...document.querySelectorAll(`#${elementId} input[type="checkbox"]:checked`)]
+        .map(checkbox => checkbox.value);
+    }
+
+    function visaValdaAtletGrupper() {
+      const atlet = atletRegister.find(item => item.name === document.getElementById("atletSelect").value);
+      visaGruppCheckboxar("valdAtletGrupper", atlet ? atlet.groups : []);
+      document.getElementById("atletNamnInput").value = atlet ? atlet.name : "";
+      document.getElementById("sparaAtletInstallningarKnapp").disabled = !atlet;
+      document.getElementById("athleteSettingsButton").disabled = !atlet;
+    }
+
+    async function apiBegaran(params) {
+      const response = await fetch(`${GOOGLE_SHEET_URL}?${new URLSearchParams(params)}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const result = await response.json();
+      if (result.status === "error" || result.error) throw new Error(result.error || "Okänt serverfel");
+      return result;
+    }
+
+    function visaNyAtletFalt() {
+      document.getElementById("nyAtletBox").style.display = "flex";
+      const input = document.getElementById("nyAtletInput");
+      input.value = "";
+      visaGruppCheckboxar("nyAtletGrupper");
+      input.focus();
+    }
+
+    function doljNyAtletFalt() {
+      document.getElementById("nyAtletBox").style.display = "none";
+      const select = document.getElementById("atletSelect");
+      if (select.value === "__NEW__") fyllAtletLista(senastValdAtlet);
+    }
+
+    async function skapaNyGrupp() {
+      const input = document.getElementById("newGroupInput");
+      const grupp = input.value.trim();
+      const status = document.getElementById("groupCreateStatus");
+      if (!grupp) {
+        status.textContent = "Skriv ett gruppnamn först.";
+        return;
+      }
+      try {
+        const result = await apiBegaran({action: "addGroup", group: grupp});
+        input.value = "";
+        await hamtaAtletRegister(document.getElementById("atletSelect").value);
+        visaValdaAtletGrupper();
+        status.textContent = `Gruppen "${result.group}" är tillagd.`;
+      } catch (error) {
+        console.error("Kunde inte skapa grupp:", error);
+        status.textContent = `Kunde inte skapa gruppen: ${error.message}`;
+      }
+    }
+
+    function visaAtletInstallningar() {
+      if (document.getElementById("athleteSettingsButton").disabled) return;
+      document.getElementById("groupStatus").textContent = "";
+      document.getElementById("athleteSettingsDialog").showModal();
+      document.getElementById("atletNamnInput").focus();
+    }
+
+    async function sparaAtletInstallningar() {
+      const atlet = document.getElementById("atletSelect").value;
+      if (!atlet || atlet === "__NEW__") return;
+      const nyttNamn = document.getElementById("atletNamnInput").value.trim();
+      const status = document.getElementById("groupStatus");
+      if (!nyttNamn) {
+        status.textContent = "Atletnamnet får inte vara tomt.";
+        return;
+      }
+      try {
+        const result = await apiBegaran({
+          action: "updateAthlete",
+          athlete: atlet,
+          newName: nyttNamn,
+          groups: JSON.stringify(valdaGruppNamn("valdAtletGrupper"))
+        });
+        hoppHistorikCache.delete(atlet);
+        hoppHistorikCache.delete(result.athlete);
+        await hamtaAtletRegister(result.athlete);
+        const select = document.getElementById("atletSelect");
+        const fortfarandeSynlig = [...select.options].some(option => option.value === result.athlete);
+        if (!fortfarandeSynlig) {
+          document.getElementById("groupFilter").value = "__ALL_GROUPS__";
+          fyllAtletLista(result.athlete);
+        }
+        select.value = result.athlete;
+        visaValdaAtletGrupper();
+        document.getElementById("groupStatus").textContent = "";
+        document.getElementById("athleteSettingsDialog").close();
+        document.getElementById("athleteStatus").textContent = `${result.athlete} är uppdaterad.`;
+        await bytAtlet();
+      } catch (error) {
+        console.error("Kunde inte spara atletinställningarna:", error);
+        status.textContent = `Kunde inte spara ändringarna: ${error.message}`;
+      }
+    }
+
+    function formateraTid(tid) {
+      if (!tid) return '-';
+
+      const tidText = String(tid);
+      if (/^\d{4}-\d{2}-\d{2}T/.test(tidText)) {
+        return new Date(tidText).toLocaleTimeString('sv-SE', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+      }
+
+      const time = tidText.match(/\b\d{2}:\d{2}:\d{2}\b/);
+      if (time) return time[0];
+      return tidText;
+    }
+
+    function formateraDatum(datum) {
+      if (!datum) return '-';
+
+      const datumText = String(datum).trim();
+      const isoDatum = datumText.match(/^(\d{4}-\d{2}-\d{2})(?:$|T|\s)/);
+      if (isoDatum) return isoDatum[1];
+
+      const javascriptDatum = datumText.match(/^(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\b/);
+      if (javascriptDatum) {
+        const manader = {
+          Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06',
+          Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12'
+        };
+        const manad = manader[javascriptDatum[1]];
+        if (manad) {
+          return `${javascriptDatum[3]}-${manad}-${javascriptDatum[2].padStart(2, '0')}`;
+        }
+      }
+
+      const parsedDatum = new Date(datumText);
+      if (Number.isFinite(parsedDatum.getTime())) {
+        const ar = parsedDatum.getFullYear();
+        const manad = String(parsedDatum.getMonth() + 1).padStart(2, '0');
+        const dag = String(parsedDatum.getDate()).padStart(2, '0');
+        return `${ar}-${manad}-${dag}`;
+      }
+      return datumText;
+    }
+
+    function hopptypGrupp(hopp) {
+      if (hopp.kontakttid !== null || hopp.rsi !== null) return 'depth';
+      if (hopp.lufttid !== null) return 'flight';
+      const lage = String(hopp.lage).toLowerCase();
+      return hopp.arDepth || lage.includes('depth') ? 'depth' : 'flight';
+    }
+
+    function redigeraHopptyp(nr) {
+      const hopp = hoppLista.find(item => item.nr === nr);
+      if (!hopp) return;
+      if (!hopp.id) {
+        alert('Publicera den nya versionen av Google Apps Script och ladda om historiken för att kunna ändra hopp.');
+        return;
+      }
+
+      const row = document.querySelector(`#jumpTableBody tr[data-hopp-nr="${nr}"]`);
+      if (!row) return;
+
+      const cell = row.cells[3];
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', 'Välj ny hopptyp');
+
+      const grupp = hopptypGrupp(hopp);
+      Object.entries(HOPPTYPER)
+        .filter(([, typ]) => typ.grupp === grupp)
+        .forEach(([key, typ]) => select.add(new Option(typ.namn, key)));
+
+      const aktuellTyp = Object.entries(HOPPTYPER)
+        .find(([, typ]) => typ.namn.toLowerCase() === String(hopp.lage).toLowerCase());
+      if (aktuellTyp) {
+        select.value = aktuellTyp[0];
+      } else {
+        select.add(new Option('Välj hopptyp', ''), 0);
+        select.value = '';
+      }
+
+      const editor = document.createElement('span');
+      editor.className = 'type-editor';
+      editor.appendChild(select);
+
+      const sparaKnapp = document.createElement('button');
+      sparaKnapp.type = 'button';
+      sparaKnapp.className = 'btn-save';
+      sparaKnapp.textContent = 'Spara';
+      sparaKnapp.addEventListener('click', () => sparaHopptyp(nr, select.value));
+      editor.appendChild(sparaKnapp);
+
+      const avbrytKnapp = document.createElement('button');
+      avbrytKnapp.type = 'button';
+      avbrytKnapp.className = 'btn-cancel';
+      avbrytKnapp.textContent = 'Avbryt';
+      avbrytKnapp.addEventListener('click', () => uppdateraGranssnitt(hoppLista[hoppLista.length - 1]));
+      editor.appendChild(avbrytKnapp);
+
+      cell.replaceChildren(editor);
+    }
+
+    async function sparaHopptyp(nr, nyckel) {
+      const hopp = hoppLista.find(item => item.nr === nr);
+      const nyTyp = HOPPTYPER[nyckel];
+      if (!hopp || !hopp.id || !nyTyp || nyTyp.grupp !== hopptypGrupp(hopp)) return;
+
+      if (hopp.lage === nyTyp.namn) {
+        uppdateraGranssnitt(hoppLista[hoppLista.length - 1]);
+        return;
+      }
+
+      const params = new URLSearchParams({
+        action: 'updateJumpType',
+        id: hopp.id,
+        atlet: hopp.atlet || document.getElementById('atletSelect').value,
+        lage: nyTyp.namn
+      });
+
+      try {
+        const response = await fetch(GOOGLE_SHEET_URL + '?' + params.toString());
+        const result = await response.json();
+        if (result.status !== 'success') {
+          throw new Error(result.error || 'Okänt fel vid uppdatering');
+        }
+
+        hopp.lage = result.lage;
+        hopp.arDepth = nyTyp.grupp === 'depth';
+        sparaHopplistaICache();
+        uppdateraGranssnitt(hoppLista[hoppLista.length - 1]);
+      } catch (e) {
+        console.error('Kunde inte ändra hopptyp:', e);
+        alert('Kunde inte ändra hopptypen. Kontrollera anslutningen och försök igen.');
+        uppdateraGranssnitt(hoppLista[hoppLista.length - 1]);
+      }
+    }
+
+    async function taBortHopp(nr) {
+      const hopp = hoppLista.find(item => item.nr === nr);
+      if (!hopp) return;
+      if (!hopp.id) {
+        alert('Publicera den nya versionen av Google Apps Script och ladda om historiken för att kunna ta bort hopp.');
+        return;
+      }
+
+      const bekraftelse = `Ta bort ${hopp.lage} (${hopp.hojd.toFixed(1)} cm) från ${hopp.datum} kl. ${hopp.tid}?`;
+      if (!confirm(bekraftelse)) return;
+
+      const params = new URLSearchParams({
+        action: 'deleteJump',
+        id: hopp.id,
+        atlet: hopp.atlet || document.getElementById('atletSelect').value,
+      });
+
+      visaLaddning('Tar bort hopp...');
+      try {
+        const response = await fetch(GOOGLE_SHEET_URL + '?' + params.toString());
+        const result = await response.json();
+        if (result.status !== 'success') {
+          throw new Error(result.error || 'Okänt fel vid borttagning');
+        }
+        hoppHistorikCache.delete(hopp.atlet || document.getElementById('atletSelect').value);
+        await bytAtlet();
+      } catch (e) {
+        console.error('Kunde inte ta bort hopp:', e);
+        alert(`Kunde inte ta bort hoppet: ${e.message}`);
+      } finally {
+        doljLaddning();
+      }
+    }
+
+    async function bekraftaNyAtlet() {
+      const input = document.getElementById("nyAtletInput");
+      const namn = input.value.trim();
+      if (!namn) {
+        alert("Skriv in atletens namn först.");
+        return;
+      }
+
+      const grupper = valdaGruppNamn("nyAtletGrupper");
+      try {
+        const result = await apiBegaran({action: "addAthlete", athlete: namn});
+        if (grupper.length > 0) {
+          await apiBegaran({
+            action: "updateAthleteGroups",
+            athlete: result.athlete,
+            groups: JSON.stringify(grupper)
+          });
+        }
+        document.getElementById("nyAtletBox").style.display = "none";
+        document.getElementById("groupFilter").value = "__ALL_GROUPS__";
+        await hamtaAtletRegister(result.athlete);
+        document.getElementById("atletSelect").value = result.athlete;
+        input.value = "";
+        document.getElementById("athleteStatus").textContent = `${result.athlete} är tillagd och kan nu väljas även utan mätdata.`;
+        await bytAtlet();
+      } catch (error) {
+        console.error("Kunde inte spara atlet:", error);
+        alert(`Kunde inte lägga till atleten: ${error.message}`);
+      }
+    }
+
+    async function bytAtlet() {
+      const select = document.getElementById("atletSelect");
+      const atlet = select.value;
+      uppdateraTestbatteriKontroller();
+      const byteId = ++atletByteId;
+
+      if (atlet === "__NEW__") {
+        visaValdaAtletGrupper();
+        visaNyAtletFalt();
+        doljLaddning();
+        return;
+      }
+
+      senastValdAtlet = atlet;
+      hoppLista = [];
+      visaValdaAtletGrupper();
+
+      if (!atlet) {
+        uppdateraGranssnitt(null, "Välj en atlet i listan för att se historik.");
+        doljLaddning();
+        return;
+      }
+
+      if (!hoppHistorikCache.has(atlet)) visaLaddning("Hämtar hopphistorik...");
+      try {
+        const historik = await hamtaHopphistorik(atlet);
+        if (byteId !== atletByteId) return;
+
+        historik.forEach((h, index) => {
+          const formateratDatum = formateraDatum(h.datum);
+          const hojd = parseFloat(h.hojd) || 0;
+          const arDepth = String(h.lage).toLowerCase().includes('depth');
+          const sparadLufttid = h.lufttid === '' || h.lufttid === null || h.lufttid === undefined
+            ? NaN
+            : parseFloat(h.lufttid);
+          const sparadKontakttid = parseInt(h.kontakttid, 10);
+          const sparadRsi = parseFloat(h.rsi);
+          hoppLista.push({
+            nr: index + 1,
+            id: h.id,
+            datum: formateratDatum,
+            tid: formateraTid(h.tid),
+            lage: h.lage,
+            arDepth: arDepth,
+            hojd: hojd,
+            lufttid: Number.isFinite(sparadLufttid)
+              ? sparadLufttid
+              : null,
+            lufttidKalla: h.lufttidKalla || '',
+            lufttidBeraknad: String(h.lufttidKalla).toLowerCase() === 'uppskattad',
+            kontakttid: Number.isFinite(sparadKontakttid) ? sparadKontakttid : null,
+            rsi: Number.isFinite(sparadRsi) ? sparadRsi : null
+          });
+        });
+
+        uppdateraGranssnitt(
+          hoppLista.length > 0 ? hoppLista[hoppLista.length - 1] : null,
+          `Inga tidigare hopp för ${atlet}. Redo att hoppa!`
+        );
+      } catch (e) {
+        console.error("Fel vid hämtning av historik", e);
+        if (byteId === atletByteId) alert(`Kunde inte hämta hopphistorik: ${e.message}`);
+      } finally {
+        if (byteId === atletByteId) doljLaddning();
+      }
+    }
+
+    function visaLaddning(text) {
+      const el = document.getElementById('laddarText');
+      el.textContent = text;
+      el.style.display = 'inline';
+    }
+
+    function doljLaddning() {
+      document.getElementById('laddarText').style.display = 'none';
+    }
+
+    function hopptypNyckel(hopp) {
+      const namn = String(hopp.lage).toLowerCase();
+      return Object.entries(HOPPTYPER)
+        .find(([, typ]) => typ.namn.toLowerCase() === namn)?.[0] || null;
+    }
+
+    function formateraAnalysVarde(varde, decimaler) {
+      if (!Number.isFinite(varde)) return '—';
+      return new Intl.NumberFormat('sv-SE', {
+        minimumFractionDigits: decimaler,
+        maximumFractionDigits: decimaler
+      }).format(varde);
+    }
+
+    function skapaSvgElement(namn, attribut = {}, text = null) {
+      const element = document.createElementNS('http://www.w3.org/2000/svg', namn);
+      Object.entries(attribut).forEach(([attributNamn, varde]) => {
+        element.setAttribute(attributNamn, String(varde));
+      });
+      if (text !== null) element.textContent = text;
+      return element;
+    }
+
+    function visaDiagramTooltip(text, punkt, event) {
+      const tooltip = document.getElementById('chartTooltip');
+      tooltip.textContent = text;
+      tooltip.style.display = 'block';
+      tooltip.setAttribute('aria-hidden', 'false');
+
+      const bounds = punkt.getBoundingClientRect();
+      const harPekarPosition = event && Number.isFinite(event.clientX) && Number.isFinite(event.clientY);
+      const x = harPekarPosition ? event.clientX : bounds.left + bounds.width / 2;
+      const y = harPekarPosition ? event.clientY : bounds.top;
+      const left = Math.max(8, Math.min(x + 12, window.innerWidth - tooltip.offsetWidth - 8));
+      const ovanforPunkt = y - tooltip.offsetHeight - 12;
+      const top = ovanforPunkt >= 8
+        ? ovanforPunkt
+        : Math.min(window.innerHeight - tooltip.offsetHeight - 8, y + 14);
+
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${Math.max(8, top)}px`;
+    }
+
+    function doljDiagramTooltip() {
+      const tooltip = document.getElementById('chartTooltip');
+      tooltip.style.display = 'none';
+      tooltip.setAttribute('aria-hidden', 'true');
+    }
+
+    function uppdateraProgressionsdiagram() {
+      const svg = document.getElementById('progressionChart');
+      const legend = document.getElementById('progressionLegend');
+      const franDatum = document.getElementById('analysisDateFrom').value;
+      const tillDatum = document.getElementById('analysisDateTo').value;
+      const metric = ANALYSMATT;
+      const grupper = new Map();
+
+      svg.replaceChildren();
+      legend.replaceChildren();
+      svg.setAttribute('aria-label', `Progression av ${metric.namn.toLowerCase()} över tid`);
+
+      if (franDatum && tillDatum && franDatum > tillDatum) {
+        document.getElementById('progressionDescription').textContent = 'Från datum måste vara före till datum.';
+        svg.appendChild(skapaSvgElement('text', {
+          x: 380, y: 160, 'text-anchor': 'middle', class: 'chart-label'
+        }, 'Välj ett giltigt datumintervall.'));
+        return;
+      }
+
+      document.getElementById('progressionDescription').textContent =
+        'Varje punkt visar dagens medelhöjd för respektive hopptyp.';
+
+      hoppLista.forEach(hopp => {
+        const typ = hopptypNyckel(hopp);
+        const datum = String(hopp.datum || '');
+        const rawVarde = metric.hamta(hopp);
+        if (!typ || !datum || datum === '-') return;
+        if ((franDatum && datum < franDatum) || (tillDatum && datum > tillDatum)) return;
+        if (rawVarde === null || rawVarde === undefined || rawVarde === '') return;
+
+        const varde = Number(rawVarde);
+        if (!Number.isFinite(varde)) return;
+        const nyckel = `${typ}|${datum}`;
+        const grupp = grupper.get(nyckel) || { typ, datum, summa: 0, antal: 0 };
+        grupp.summa += varde;
+        grupp.antal += 1;
+        grupper.set(nyckel, grupp);
+      });
+
+      const datumLista = [...new Set([...grupper.values()].map(grupp => grupp.datum))].sort();
+      const serier = Object.keys(HOPPTYPER)
+        .map(typ => ({
+          typ,
+          namn: HOPPTYPER[typ].namn,
+          punkter: datumLista.flatMap(datum => {
+            const grupp = grupper.get(`${typ}|${datum}`);
+            return grupp ? [{datum, varde: grupp.summa / grupp.antal}] : [];
+          })
+        }))
+        .filter(serie => serie.punkter.length > 0);
+
+      if (serier.length === 0) {
+        svg.appendChild(skapaSvgElement('text', {
+          x: 380, y: 160, 'text-anchor': 'middle', class: 'chart-label'
+        }, 'Inga hopp i det valda datumintervallet.'));
+        return;
+      }
+
+      const bredd = 760;
+      const hojd = 320;
+      const marginal = { topp: 18, hoger: 22, botten: 48, vanster: 76 };
+      const plotBredd = bredd - marginal.vanster - marginal.hoger;
+      const plotHojd = hojd - marginal.topp - marginal.botten;
+      const varden = serier.flatMap(serie => serie.punkter.map(punkt => punkt.varde));
+      const minVarde = Math.min(...varden);
+      const maxVarde = Math.max(...varden);
+      const spann = maxVarde - minVarde;
+      const marginalVarde = spann > 0 ? spann * 0.12 : Math.max(Math.abs(minVarde) * 0.05, 0.1);
+      const minAxel = minVarde - marginalVarde;
+      const maxAxel = maxVarde + marginalVarde;
+      const xPosition = index => datumLista.length === 1
+        ? marginal.vanster + plotBredd / 2
+        : marginal.vanster + (index / (datumLista.length - 1)) * plotBredd;
+      const yPosition = varde => marginal.topp + ((maxAxel - varde) / (maxAxel - minAxel)) * plotHojd;
+
+      for (let index = 0; index <= 4; index += 1) {
+        const y = marginal.topp + (index / 4) * plotHojd;
+        const varde = maxAxel - (index / 4) * (maxAxel - minAxel);
+        svg.appendChild(skapaSvgElement('line', {
+          x1: marginal.vanster, y1: y, x2: bredd - marginal.hoger, y2: y, class: 'chart-grid'
+        }));
+        svg.appendChild(skapaSvgElement('text', {
+          x: marginal.vanster - 10, y: y + 4, 'text-anchor': 'end', class: 'chart-label'
+        }, formateraAnalysVarde(varde, metric.decimaler)));
+      }
+
+      svg.appendChild(skapaSvgElement('line', {
+        x1: marginal.vanster, y1: marginal.topp, x2: marginal.vanster, y2: hojd - marginal.botten, class: 'chart-axis'
+      }));
+      svg.appendChild(skapaSvgElement('line', {
+        x1: marginal.vanster, y1: hojd - marginal.botten, x2: bredd - marginal.hoger, y2: hojd - marginal.botten, class: 'chart-axis'
+      }));
+
+      const tickSteg = Math.max(1, Math.ceil((datumLista.length - 1) / 5));
+      const datumTickar = new Set();
+      for (let index = 0; index < datumLista.length; index += tickSteg) datumTickar.add(index);
+      datumTickar.add(datumLista.length - 1);
+      datumTickar.forEach(index => {
+        const datum = datumLista[index];
+        const parsedDatum = new Date(`${datum}T12:00:00`);
+        const etikett = Number.isNaN(parsedDatum.getTime())
+          ? datum
+          : parsedDatum.toLocaleDateString('sv-SE', {day: 'numeric', month: 'short'});
+        svg.appendChild(skapaSvgElement('text', {
+          x: xPosition(index), y: hojd - marginal.botten + 22, 'text-anchor': 'middle', class: 'chart-label'
+        }, etikett));
+      });
+
+      serier.forEach(serie => {
+        const farg = ANALYSFARGER[serie.typ];
+        const punkter = serie.punkter.map(punkt => {
+          const index = datumLista.indexOf(punkt.datum);
+          return {x: xPosition(index), y: yPosition(punkt.varde), ...punkt};
+        });
+
+        if (punkter.length > 1) {
+          svg.appendChild(skapaSvgElement('polyline', {
+            points: punkter.map(punkt => `${punkt.x},${punkt.y}`).join(' '),
+            stroke: farg,
+            class: 'chart-series-line'
+          }));
+        }
+
+        punkter.forEach(punkt => {
+          const cirkel = skapaSvgElement('circle', {
+            cx: punkt.x, cy: punkt.y, r: 5.5, fill: farg, class: 'chart-series-point',
+            tabindex: 0, role: 'img'
+          });
+          const tooltipText = `${formateraAnalysVarde(punkt.varde, metric.decimaler)} cm`;
+          cirkel.setAttribute('aria-label', tooltipText);
+          cirkel.appendChild(skapaSvgElement('title', {}, tooltipText));
+          cirkel.addEventListener('pointerenter', event => visaDiagramTooltip(tooltipText, cirkel, event));
+          cirkel.addEventListener('pointermove', event => visaDiagramTooltip(tooltipText, cirkel, event));
+          cirkel.addEventListener('pointerleave', doljDiagramTooltip);
+          cirkel.addEventListener('focus', event => visaDiagramTooltip(tooltipText, cirkel, event));
+          cirkel.addEventListener('blur', doljDiagramTooltip);
+          svg.appendChild(cirkel);
+        });
+
+        const legendItem = document.createElement('span');
+        legendItem.className = 'chart-legend-item';
+        const swatch = document.createElement('span');
+        swatch.className = 'chart-legend-swatch';
+        swatch.style.backgroundColor = farg;
+        legendItem.append(swatch, document.createTextNode(serie.namn));
+        legend.appendChild(legendItem);
+      });
+    }
+
+    function uppdateraAnalys() {
+      uppdateraProgressionsdiagram();
+    }
+
+    function rensaTidsfilter() {
+      document.getElementById('analysisDateFrom').value = '';
+      document.getElementById('analysisDateTo').value = '';
+      uppdateraAnalys();
+    }
+
+    // --- BLUETOOTH TVÅVÄGSKOMMUNIKATION ---
+    async function anslutBLE() {
+      if (!navigator.bluetooth) {
+        alert('Webbläsaren stöder inte Web Bluetooth. Använd Google Chrome.');
+        return;
+      }
+      try {
+        bleAutoConnectEnabled = true;
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [{ name: 'JumpMeter-C6' }],
+          optionalServices: [SERVICE_UUID]
+        });
+        await anslutTillBLE(device);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function startaAutoAnslutningBLE() {
+      if (!navigator.bluetooth || typeof navigator.bluetooth.getDevices !== 'function') return;
+      try {
+        const devices = await navigator.bluetooth.getDevices();
+        const device = devices.find(item => item.name === 'JumpMeter-C6');
+        if (!device) return;
+        bleDevice = device;
+        await anslutTillBLE(device);
+      } catch (err) {
+        console.warn('Automatisk Bluetooth-anslutning misslyckades:', err);
+      }
+    }
+
+    async function aterupptaAutoAnslutningBLE() {
+      if (!bleAutoConnectEnabled || (bleDevice && bleDevice.gatt.connected)) return;
+      if (bleDevice) {
+        await anslutTillBLE(bleDevice);
+        return;
+      }
+      await startaAutoAnslutningBLE();
+    }
+
+    async function anslutTillBLE(device) {
+      if (bleConnecting) return;
+      bleConnecting = true;
+      clearTimeout(bleReconnectTimer);
+      bleDevice = device;
+      if (!bleDevicesWithDisconnectHandler.has(device)) {
+        device.addEventListener('gattserverdisconnected', () => {
+          if (bleDevice === device) vidFranKoppling();
+        });
+        bleDevicesWithDisconnectHandler.add(device);
+      }
+
+      try {
+        const server = device.gatt.connected ? device.gatt : await device.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+
+        const txCharacteristic = await service.getCharacteristic(TX_CHAR_UUID);
+        rxCharacteristic = await service.getCharacteristic(RX_CHAR_UUID);
+
+        await txCharacteristic.startNotifications();
+        txCharacteristic.removeEventListener('characteristicvaluechanged', hanteraData);
+        txCharacteristic.addEventListener('characteristicvaluechanged', hanteraData);
+
+        document.getElementById('statusDot').classList.add('connected');
+        document.getElementById('statusText').textContent = 'Ansluten till JumpMeter-C6';
+        document.getElementById('btnConnect').style.display = 'none';
+        document.getElementById('btnDisconnect').style.display = 'inline-block';
+
+        // Aktivera fjärrkontrollknapparna
+        document.getElementById('btnCmdStart').disabled = false;
+        document.getElementById('btnCmdMenu').disabled = false;
+        uppdateraTestbatteriKontroller();
+        uppdateraLiveStatus('STATE:MENU');
+      } catch (err) {
+        console.error(err);
+        if (bleAutoConnectEnabled) schemalaggAutoAnslutning(device);
+      } finally {
+        bleConnecting = false;
+      }
+    }
+
+    function kopplaNedBLE() {
+      bleAutoConnectEnabled = false;
+      clearTimeout(bleReconnectTimer);
+      if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
+    }
+
+    function vidFranKoppling() {
+      const stoppatTest = aktivtTestbatteri;
+      aktivtTestbatteri = null;
+      rxCharacteristic = null;
+      document.getElementById('statusDot').classList.remove('connected');
+      document.getElementById('statusText').textContent = 'Frånkopplad';
+      document.getElementById('btnConnect').style.display = 'inline-block';
+      document.getElementById('btnDisconnect').style.display = 'none';
+
+      // Lås fjärrkontrollknapparna när datorn är frånkopplad
+      document.getElementById('btnCmdStart').disabled = true;
+      document.getElementById('btnCmdMenu').disabled = true;
+
+      const pill = document.getElementById('liveStatePill');
+      pill.className = 'live-pill';
+      pill.textContent = 'Mätare: Frånkopplad';
+      if (stoppatTest) {
+        document.getElementById('testBatteryStatus').textContent =
+          `Testbatteri "${stoppatTest.name}" stoppat: Bluetooth kopplades ned.`;
+      }
+      uppdateraTestbatteriKontroller();
+      if (bleAutoConnectEnabled && bleDevice) schemalaggAutoAnslutning(bleDevice);
+    }
+
+    function schemalaggAutoAnslutning(device) {
+      if (!bleAutoConnectEnabled || !device) return;
+      clearTimeout(bleReconnectTimer);
+      bleReconnectTimer = setTimeout(() => anslutTillBLE(device), 3000);
+    }
+
+    async function startaValtHoppFranDator() {
+      if (document.getElementById('hopptypSelect').value === 'testBattery') {
+        await startaTestbatteri();
+        return;
+      }
+      const atlet = document.getElementById("atletSelect").value;
+      if (!atlet || atlet === "__NEW__") {
+        alert("Välj en atlet i listan (eller lägg till en ny) först!");
+        return;
+      }
+      const hopptyp = HOPPTYPER[document.getElementById('hopptypSelect').value];
+      await skickaKommando(`${hopptyp.kommando}:${hopptyp.kod}`);
+    }
+
+    async function skickaKommando(cmd) {
+      if (!rxCharacteristic) return false;
+      try {
+        const encoder = new TextEncoder();
+        await rxCharacteristic.writeValue(encoder.encode(cmd + '\n'));
+        return true;
+      } catch (e) {
+        console.error("Kunde inte skicka kommando:", e);
+        return false;
+      }
+    }
+
+    function hanteraData(event) {
+      const decoder = new TextDecoder('utf-8');
+      rxBuffer += decoder.decode(event.target.value);
+      const rader = rxBuffer.split('\n');
+      rxBuffer = rader.pop();
+      for (const rad of rader) {
+        const trimmad = rad.trim();
+        if (!trimmad) continue;
+
+        if (trimmad.startsWith('STATE:')) {
+          uppdateraLiveStatus(trimmad);
+        } else {
+          hoppSparKo = hoppSparKo.then(async () => {
+            const test = aktivtTestbatteri;
+            const pausat = test ? await skickaKommando('CMD:MENU') : true;
+            const sparat = await tolkaOchSparaHopp(trimmad, test?.currentType);
+            if (!test || aktivtTestbatteri !== test) return;
+            if (!sparat) {
+              aktivtTestbatteri = null;
+              uppdateraTestbatteriKontroller();
+              document.getElementById('testBatteryStatus').textContent =
+                'Resultatet kunde inte sparas. Testbatteriet stoppades.';
+              return;
+            }
+            if (!pausat) {
+              aktivtTestbatteri = null;
+              uppdateraTestbatteriKontroller();
+              document.getElementById('testBatteryStatus').textContent =
+                'Bluetooth-kommandot misslyckades. Testbatteriet stoppades.';
+              return;
+            }
+            await hanteraSparatTestbatteriHopp(test);
+          }).catch(error => {
+            console.error('Fel vid hantering av hopptest:', error);
+            if (aktivtTestbatteri) {
+              aktivtTestbatteri = null;
+              uppdateraTestbatteriKontroller();
+              document.getElementById('testBatteryStatus').textContent =
+                `Testbatteriet stoppades: ${error.message}`;
+            }
+          });
+        }
+      }
+    }
+
+    function uppdateraLiveStatus(state) {
+      const pill = document.getElementById('liveStatePill');
+      pill.className = 'live-pill';
+
+      switch (state) {
+        case 'STATE:MENU':
+          pill.textContent = 'Mätare: Meny (Väntar)';
+          break;
+        case 'STATE:STEP_ON':
+          pill.classList.add('active-orange');
+          pill.textContent = 'Mätare: Kliv på mattan';
+          break;
+        case 'STATE:READY':
+          pill.classList.add('active-green');
+          pill.textContent = 'Mätare: REDO – Hoppa!';
+          break;
+        case 'STATE:CLEAR_MAT':
+          pill.classList.add('active-orange');
+          pill.textContent = 'Mätare: Kliv upp på lådan';
+          break;
+        case 'STATE:DROP_READY':
+          pill.classList.add('active-green');
+          pill.textContent = 'Mätare: REDO – Drop & Jump!';
+          break;
+        case 'STATE:IN_AIR':
+          pill.classList.add('active-blue');
+          pill.textContent = 'Mätare: I LUFTEN...';
+          break;
+        case 'STATE:TOO_HIGH':
+          pill.classList.add('active-orange');
+          pill.textContent = 'Mätare: Hopp avbrutet (maxhöjd 150 cm)';
+          break;
+      }
+    }
+
+    async function tolkaOchSparaHopp(rad, valdHopptypKey = null) {
+      const atlet = document.getElementById("atletSelect").value;
+      if (!atlet || atlet === "__NEW__") {
+        alert("Välj en atlet i listan innan du hoppar!");
+        return false;
+      }
+
+      const delar = rad.split(',');
+      if (delar.length < 3) return false;
+      const valdHopptyp = HOPPTYPER[
+        valdHopptypKey || (aktivtTestbatteri
+          ? aktivtTestbatteri.currentType
+          : document.getElementById('hopptypSelect').value)
+      ];
+      if (!valdHopptyp) return false;
+
+      const typ = delar[0].trim();
+      const hojd = parseFloat(delar[1]);
+
+      const nu = new Date();
+      const datum = [
+        nu.getFullYear(),
+        String(nu.getMonth() + 1).padStart(2, '0'),
+        String(nu.getDate()).padStart(2, '0')
+      ].join('-');
+      const tid = nu.toLocaleTimeString('sv-SE');
+
+      let hopp = {
+        nr: hoppLista.length + 1,
+        id: null,
+        datum: datum,
+        tid: tid,
+        atlet: atlet,
+        lage: valdHopptyp.namn,
+        arDepth: valdHopptyp.grupp === 'depth',
+        hojd: isNaN(hojd) ? 0 : hojd,
+        lufttid: null,
+        lufttidKalla: '',
+        lufttidBeraknad: false,
+        kontakttid: null,
+        rsi: null
+      };
+
+      if (typ === 'NORMAL') {
+        const luft = parseFloat(delar[2]);
+        hopp.lufttid = isNaN(luft) ? null : luft;
+        if (hopp.lufttid !== null) hopp.lufttidKalla = 'arduino';
+      } else if (typ === 'DEPTH') {
+        const kontakt = parseInt(delar[2], 10);
+        hopp.kontakttid = isNaN(kontakt) ? null : kontakt;
+        const luft = parseFloat(delar[4]);
+        hopp.lufttid = Number.isFinite(luft) ? luft : null;
+        if (hopp.lufttid !== null) hopp.lufttidKalla = 'arduino';
+        if (delar[3]) hopp.rsi = parseFloat(delar[3].replace('RSI', '').trim());
+      }
+
+      hoppLista.push(hopp);
+      uppdateraGranssnitt(hopp);
+
+      const pill = document.getElementById('liveStatePill');
+      pill.className = 'live-pill active-green';
+      pill.textContent = `Resultat: ${hopp.hojd.toFixed(1)} cm`;
+
+      visaLaddning("Sparar till Google Sheets...");
+      const params = new URLSearchParams({
+        action: "addJump",
+        datum: hopp.datum,
+        tid: hopp.tid,
+        atlet: hopp.atlet,
+        lage: hopp.lage,
+        hojd: hopp.hojd,
+        lufttid: hopp.lufttid || "",
+        lufttidKalla: hopp.lufttidKalla,
+        kontakttid: hopp.kontakttid || "",
+        rsi: hopp.rsi || ""
+      });
+
+      try {
+        const response = await fetch(GOOGLE_SHEET_URL + "?" + params.toString());
+        const result = await response.json();
+        if (result.status !== 'success') {
+          throw new Error(result.error || 'Okänt fel vid sparning');
+        }
+        hopp.id = result.id || null;
+        uppdateraHopphistorikICache(hopp);
+        uppdateraGranssnitt(hoppLista[hoppLista.length - 1]);
+        return true;
+      } catch (e) {
+        console.error("Kunde inte spara till Google Sheets", e);
+        document.getElementById('liveStatePill').textContent =
+          'Resultatet kunde inte sparas till Google Sheets.';
+        return false;
+      } finally {
+        doljLaddning();
+      }
+    }
+
+    function uppdateraGranssnitt(senaste, tomtMeddelande = "Inga hopp registrerade.") {
+      const tbody = document.getElementById('jumpTableBody');
+      tbody.innerHTML = '';
+
+      if (hoppLista.length === 0) {
+        tbody.innerHTML = `<tr id="emptyRow"><td colspan="9" class="empty">${tomtMeddelande}</td></tr>`;
+        document.getElementById('heroHeight').textContent = '-- cm';
+        document.getElementById('heroDetails').textContent = tomtMeddelande;
+        document.getElementById('statCount').textContent = '0';
+        document.getElementById('statMax').textContent = '-- cm';
+        document.getElementById('statAvg').textContent = '-- cm';
+        document.getElementById('statRsi').textContent = '--';
+        uppdateraAnalys();
+        return;
+      }
+
+      const reversed = [...hoppLista].reverse();
+      reversed.forEach(h => {
+        const tr = document.createElement('tr');
+        tr.dataset.hoppNr = h.nr;
+        const kanAndraTyp = Object.values(HOPPTYPER)
+          .filter(typ => typ.grupp === hopptypGrupp(h)).length > 1;
+        tr.innerHTML = `
+          <td>${h.nr}</td>
+          <td>${h.datum || '-'}</td>
+          <td>${h.tid || '-'}</td>
+          <td>
+            ${kanAndraTyp
+              ? `<button type="button" class="tag tag-editable ${h.arDepth ? 'tag-depth' : 'tag-normal'}" title="Klicka för att ändra hopptyp" onclick="redigeraHopptyp(${h.nr})">${h.lage}</button>`
+              : `<span class="tag ${h.arDepth ? 'tag-depth' : 'tag-normal'}">${h.lage}</span>`}
+          </td>
+          <td><strong>${h.hojd.toFixed(1)}</strong></td>
+          <td title="${h.lufttidBeraknad ? 'Uppskattad från hopphöjden' : ''}">${h.lufttid !== null ? `${h.lufttidBeraknad ? '≈' : ''}${h.lufttid.toFixed(3)}` : '-'}</td>
+          <td>${h.kontakttid !== null ? h.kontakttid : '-'}</td>
+          <td>${h.rsi !== null ? h.rsi.toFixed(2) : '-'}</td>
+          <td><button type="button" class="btn-delete" onclick="taBortHopp(${h.nr})">Ta bort</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      if (senaste) {
+        document.getElementById('heroHeight').textContent = senaste.hojd.toFixed(1) + ' cm';
+        if (senaste.arDepth) {
+          document.getElementById('heroDetails').textContent =
+            `${senaste.lage} • ${senaste.lufttidBeraknad ? 'Uppskattad lufttid' : 'Lufttid'}: ${senaste.lufttid !== null ? senaste.lufttid.toFixed(3) : '-'} s • Kontakttid: ${senaste.kontakttid} ms • RSI: ${senaste.rsi !== null ? senaste.rsi.toFixed(2) : '-'}`;
+        } else {
+          document.getElementById('heroDetails').textContent =
+            `${senaste.lage} • Lufttid: ${senaste.lufttid !== null ? senaste.lufttid.toFixed(3) : '-'} s`;
+        }
+      }
+
+      const maxHojd = Math.max(...hoppLista.map(h => h.hojd));
+      const snittHojd = hoppLista.reduce((sum, h) => sum + h.hojd, 0) / hoppLista.length;
+      const rsiLista = hoppLista.filter(h => h.rsi !== null).map(h => h.rsi);
+      const maxRsi = rsiLista.length > 0 ? Math.max(...rsiLista).toFixed(2) : '--';
+
+      document.getElementById('statCount').textContent = hoppLista.length;
+      document.getElementById('statMax').textContent = maxHojd.toFixed(1) + ' cm';
+      document.getElementById('statAvg').textContent = snittHojd.toFixed(1) + ' cm';
+      document.getElementById('statRsi').textContent = maxRsi;
+      uppdateraAnalys();
+    }
+  </script>
+</body>
+</html>
